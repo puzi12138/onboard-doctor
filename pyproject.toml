@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "onboard-doctor"
+version = "0.1.0"
+description = "A read-only onboarding diagnostic for small Python repositories"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Onboard Doctor contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[project.scripts]
+onboard-doctor = "onboard_doctor.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/onboard_doctor"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
