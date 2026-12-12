@@ -1,5 +1,7 @@
 # Onboard Doctor
 
+**English** · [简体中文](README.zh-CN.md)
+
 Onboard Doctor is a read-only onboarding diagnostic for small Python repositories. It helps a first-time contributor answer four questions quickly.
 
 - Can I understand how to start?
