@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from onboard_doctor.core import inspect_repository
 from onboard_doctor.cli import main
 from onboard_doctor.models import Status
@@ -57,6 +59,50 @@ def test_link_outside_repository_is_reported(tmp_path: Path) -> None:
     links = next(finding for finding in report.findings if finding.check_id == "links")
     assert links.status is Status.ERROR
     assert "outside repository" in (links.evidence or "")
+
+
+def test_dynamic_version_passes_strict_metadata_check(tmp_path: Path, capsys) -> None:
+    _write(
+        tmp_path / "pyproject.toml",
+        '[project]\nname = "example"\nrequires-python = ">=3.11"\ndynamic = ["version"]\n',
+    )
+
+    code = main([str(tmp_path), "--checks", "metadata", "--strict", "--format", "json"])
+
+    assert code == 0
+    metadata = json.loads(capsys.readouterr().out)["findings"][-1]
+    assert metadata["check_id"] == "metadata"
+    assert metadata["status"] == "pass"
+
+
+@pytest.mark.parametrize(
+    ("fields", "missing"),
+    [
+        ('dynamic = ["name", "version", "requires-python"]', "name"),
+        ('name = "example"\ndynamic = ["version"]', "requires-python"),
+        ('name = "example"\ndynamic = ["requires-python", "readme"]', "version"),
+        ('name = "example"\ndynamic = "version"', "version, requires-python"),
+        ('name = "example"\ndynamic = ["version", 1]', "version, requires-python"),
+    ],
+)
+def test_metadata_reports_only_missing_fields(tmp_path: Path, fields: str, missing: str) -> None:
+    _write(tmp_path / "pyproject.toml", f"[project]\n{fields}\n")
+
+    report = inspect_repository(tmp_path, selected=["metadata"])
+
+    metadata = next(finding for finding in report.findings if finding.check_id == "metadata")
+    assert metadata.status is Status.WARN
+    assert metadata.evidence == missing
+
+
+def test_non_table_project_does_not_declare_fields(tmp_path: Path) -> None:
+    _write(tmp_path / "pyproject.toml", "project = 42\n")
+
+    report = inspect_repository(tmp_path, selected=["metadata"])
+
+    metadata = next(finding for finding in report.findings if finding.check_id == "metadata")
+    assert metadata.status is Status.WARN
+    assert metadata.evidence == "name, version, requires-python"
 
 
 def test_pyproject_alone_does_not_count_as_test_configuration(tmp_path: Path) -> None:
