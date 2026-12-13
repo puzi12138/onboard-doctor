@@ -144,7 +144,18 @@ def check_metadata(path: Path) -> Finding:
                 suggestion="Fix the TOML syntax so tools can install the project.",
             )
         project = data.get("project", {})
-        missing_fields = [field for field in ("name", "version", "requires-python") if field not in project]
+        if not isinstance(project, dict):
+            project = {}
+        dynamic = project.get("dynamic", [])
+        if not isinstance(dynamic, list) or not all(isinstance(key, str) for key in dynamic):
+            dynamic = []
+
+        # The project name must be static, even when a backend supplies other fields.
+        missing_fields = [
+            field
+            for field in ("name", "version", "requires-python")
+            if field not in project and (field == "name" or field not in dynamic)
+        ]
         if missing_fields:
             return Finding(
                 "metadata",
